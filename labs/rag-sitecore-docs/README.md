@@ -1,100 +1,100 @@
-# Block 6 Lab — RAG по документации Sitecore (Azure AI Search)
+# Block 6 Lab — RAG over Sitecore documentation (Azure AI Search)
 
 Dec 8, 2026 · Dmytro Baranov
 
 **Status:** `AI-generated · To verify`
 
-## Цель
+## Goal
 
-За 12 недель (14 декабря 2026 – 7 марта 2027, \~83 ч) собрать RAG-систему вопросов-ответов по публичной документации Sitecore, где качество поиска и ответов измерено цифрами. Лаба нацелена на вакансию GenAI/RAG Engineer в IT-аутсорсинге (сохранена «на перспективу» 8 декабря) и на любые роли AI Engineer с Azure.
+In 12 weeks (December 14, 2026 – March 7, 2027, \~83 h), build a RAG question-answering system over the public Sitecore documentation, with search and answer quality measured in numbers. The lab targets a GenAI/RAG Engineer role at an IT outsourcing company (saved "for later" on December 8) and any AI Engineer role with Azure.
 
-Итоговый артефакт — репозиторий в dmytrobaranov-labs, в нём:
+The final artifact is a repository in dmytrobaranov-labs containing:
 
-- пайплайн загрузки и индексации: HTML и PDF, OCR, метаданные, чанкинг;
-- индекс в Azure AI Search с keyword-, vector-, hybrid-поиском и semantic ranker;
-- API на ASP.NET Core: ответы со ссылками на источники, fallback «не знаю», guardrails;
-- eval-набор из \~100 вопросов и скрипт оценки, который запускается в CI;
-- README с таблицами сравнения: чанкинг, модели эмбеддингов, облачные и open-weight модели.
+- an ingestion and indexing pipeline: HTML and PDF, OCR, metadata, chunking;
+- an index in Azure AI Search with keyword, vector and hybrid search and the semantic ranker;
+- an ASP.NET Core API: answers with links to sources, an "I don't know" fallback, guardrails;
+- an eval set of \~100 questions and an evaluation script that runs in CI;
+- a README with comparison tables: chunking, embedding models, cloud and open-weight models.
 
-Корпус выбран потому, что это твой домен: вопросы и правильные ответы ты знаешь лучше любого кандидата, а это самая трудная часть хорошего eval-набора.
+The corpus is chosen because it is your domain: you know the questions and the right answers better than any other candidate, and that is the hardest part of a good eval set.
 
-## Нагрузка
+## Workload
 
-RAG-лаба идёт фоном: 5 ч в неделю, пока не закрыты Block 5 (банк) и лаба под ad tech, потом 8 ч. Вакансия «на перспективу», поэтому срочные лабы под живые отклики всегда идут первыми. Расчёт исходит из \~40 ч учёбы в неделю.
+The RAG lab runs in the background: 5 h a week until Block 5 (bank) and the ad tech lab are done, then 8 h. The role is "for later", so urgent labs for live applications always come first. The estimate assumes \~40 h of study a week.
 
-| Период | RAG (Block 6) | Block 5 (банк) | Лаба ad tech | Остальное: книги, MiniGembaOps/CSMS, кибер-трек, курс |
+| Period | RAG (Block 6) | Block 5 (bank) | Ad tech lab | Everything else: books, MiniGembaOps/CSMS, cyber track, course |
 | --- | --- | --- | --- | --- |
-| Нед. 1–2 (14–27 дек) | 5 ч | \~15 ч | \~8 ч | \~12 ч |
-| Нед. 3 (28 дек – 3 янв, праздники) | 3 ч | — | \~8 ч | по силам |
-| Нед. 4–5 (4–17 янв) | 8 ч | повторы \~2 ч | \~10 ч, до конца | \~20 ч |
-| Нед. 6–12 (18 янв – 7 мар) | 8 ч (6 ч в нед. 12) | — | — | \~32 ч |
+| Weeks 1–2 (Dec 14–27) | 5 h | \~15 h | \~8 h | \~12 h |
+| Week 3 (Dec 28 – Jan 3, holidays) | 3 h | — | \~8 h | as you can |
+| Weeks 4–5 (Jan 4–17) | 8 h | reviews \~2 h | \~10 h, to the end | \~20 h |
+| Weeks 6–12 (Jan 18 – Mar 7) | 8 h (6 h in week 12) | — | — | \~32 h |
 
-Правила:
+Rules:
 
-- Если пришло приглашение на собеседование, неделя RAG сдвигается целиком, а не урезается. Неделя без кода (eval-вопросы) проходит и при урезанной нагрузке.
-- 8 ч — это два блока по 3 ч в будни плюс 2 ч в выходной. Делить на 16 кусков по 30 минут не стоит: тебе нужен разгон на чтение.
-- Оценки — с запасом \~20%. Если неделя закрылась быстрее, остаток уходит в следующую, а не в новые фичи.
+- If an interview invitation comes, the RAG week moves as a whole rather than being cut. The no-code week (eval questions) still works with a reduced load.
+- 8 h means two 3-hour weekday blocks plus 2 h at the weekend. Splitting it into 16 pieces of 30 minutes doesn't work: you need warm-up time for reading.
+- Estimates include a \~20% buffer. If a week finishes early, the rest goes into the next week, not into new features.
 
-## Стек и бюджет
+## Stack and budget
 
-Почти всё делается бесплатно. Главное ограничение — бесплатный тариф Azure AI Search: 50 МБ на индекс и нет semantic ranker ([лимиты](https://learn.microsoft.com/azure/search/search-limits-quotas-capacity), [тарифы](https://learn.microsoft.com/azure/search/search-sku-tier)). Отсюда корпус \~300–500 страниц и локальный reranker как основной вариант.
+Almost everything is free. The main constraint is the free tier of Azure AI Search: 50 MB per index and no semantic ranker ([limits](https://learn.microsoft.com/azure/search/search-limits-quotas-capacity), [tiers](https://learn.microsoft.com/azure/search/search-sku-tier)). Hence a corpus of \~300–500 pages and a local reranker as the main option.
 
-| Слой | Выбор | Стоимость |
+| Layer | Choice | Cost |
 | --- | --- | --- |
-| Поиск | Azure AI Search, тариф Free: keyword (BM25), vector, hybrid (RRF) | 0 |
-| Reranking | Основной вариант — open-weight cross-encoder (bge-reranker) локально. Semantic ranker — один эксперимент на Basic за 1–2 дня, потом сервис удалить | 0 / несколько $ |
-| Эмбеддинги | Azure OpenAI text-embedding-3-small; open-weight bge-m3 или nomic-embed-text через Ollama | центы |
-| Генерация | Azure OpenAI, недорогая модель класса mini; open-weight 7–8B через Ollama | \~1–3 $ за весь проект |
-| OCR / PDF | Azure AI Document Intelligence, тариф F0 | 0 в пределах лимита |
-| Приложение | ASP.NET Core minimal API + Microsoft.Extensions.AI или Semantic Kernel | 0 |
-| Оценка | Python: собственный скрипт recall@k / MRR + Ragas или evaluators из Azure AI Foundry для groundedness | центы за LLM-судью |
-| CI | GitHub Actions: прогон eval на подмножестве из 20 вопросов | 0 |
+| Search | Azure AI Search, Free tier: keyword (BM25), vector, hybrid (RRF) | 0 |
+| Reranking | Main option: an open-weight cross-encoder (bge-reranker) locally. Semantic ranker: one experiment on Basic for 1–2 days, then delete the service | 0 / a few $ |
+| Embeddings | Azure OpenAI text-embedding-3-small; open-weight bge-m3 or nomic-embed-text via Ollama | cents |
+| Generation | Azure OpenAI, an inexpensive mini-class model; open-weight 7–8B via Ollama | \~1–3 $ for the whole project |
+| OCR / PDF | Azure AI Document Intelligence, F0 tier | 0 within the limit |
+| Application | ASP.NET Core minimal API + Microsoft.Extensions.AI or Semantic Kernel | 0 |
+| Evaluation | Python: own recall@k / MRR script + Ragas or Azure AI Foundry evaluators for groundedness | cents for the LLM judge |
+| CI | GitHub Actions: eval run on a subset of 20 questions | 0 |
 
-Корпус берётся из публичной документации Sitecore (doc.sitecore.com) и публичных KB-статей. В репозиторий кладутся только скрипты и eval-вопросы, сами тексты — нет: так не возникнет вопросов к лицензии контента.
+The corpus comes from the public Sitecore documentation (doc.sitecore.com) and public KB articles. The repository holds only scripts and eval questions, not the texts themselves, so content licensing is not an issue.
 
-Перед неделей 4 проверь в портале, какие бесплатные сервисы ещё действуют на твоей подписке Azure. На подписке поставь budget alert на 10 $.
+Before week 4, check in the portal which free services are still active on your Azure subscription. Set a budget alert of 10 $ on the subscription.
 
-## План по неделям
+## Week-by-week plan
 
-12 недель, 83 ч. Каждая неделя заканчивается коммитом и строкой в `RESULTS.md`: что сделано, какая метрика получилась. Без этой строки неделя не закрыта.
+12 weeks, 83 h. Each week ends with a commit and a line in `RESULTS.md`: what was done and which metric came out. Without that line the week is not closed.
 
-| Нед. | Даты | Часы | Задачи | Результат недели |
+| Week | Dates | Hours | Tasks | Result of the week |
 | --- | --- | --- | --- | --- |
-| 1 | 14–20 дек | 5 | Прочитать документацию Azure AI Search: vector search, hybrid и RRF, semantic ranking, chunking. Создать репозиторий и сервис Free | Репозиторий, README-скелет, заметка «как устроен hybrid search» своими словами |
-| 2 | 21–27 дек | 5 | Загрузка корпуса: скачать 300–500 страниц doc.sitecore.com, HTML → чистый текст, метаданные (продукт, версия, раздел, URL) | Папка JSON-документов с метаданными и скрипт, который её воспроизводит |
-| 3 | 28 дек – 3 янв | 3 | Eval-набор v0, без кода: 50 вопросов из твоего support-опыта, у каждого эталонный URL и короткий правильный ответ | `eval/questions.jsonl` из 50 строк |
-| 4 | 4–10 янв | 8 | Чанкинг тремя способами: фиксированный размер с перекрытием, по заголовкам, по смыслу. Эмбеддинги text-embedding-3-small, загрузка в индекс | Три индекса и таблица: сколько чанков и какой размер у каждого способа |
-| 5 | 11–17 янв | 8 | Скрипт оценки поиска: recall@5, MRR. Сравнить keyword, vector, hybrid на трёх чанкингах | Первая таблица результатов и выбор лучшей связки |
-| 6 | 18–24 янв | 8 | API на ASP.NET Core: поиск → отбор контекста → промпт → ответ с цитатами \[1\]\[2\]. Fallback «в документации ответа нет» при слабом поиске | Рабочий `/ask` с цитатами |
-| 7 | 25–31 янв | 8 | Оценка ответов: groundedness, citation correctness, completeness через LLM-судью. Расширить набор до 100 вопросов, из них 15 без ответа в корпусе | Таблица качества ответов и доля верных «не знаю» |
-| 8 | 1–7 фев | 8 | Open-weight: bge-m3 или nomic-embed-text и модель 7–8B через Ollama, bge-reranker. Сравнить с облаком по качеству, латентности, цене | Таблица «облако vs open-weight» |
-| 9 | 8–14 фев | 8 | PDF и сканы: Document Intelligence (OCR), нормализация. Структурные данные — таблица совместимости версий как поля-фильтры в индексе | Поиск по PDF и фильтр по версии продукта |
-| 10 | 15–21 фев | 8 | Guardrails: защита от prompt injection в документах, отсев вопросов не по теме, проверка, что цитаты взяты из найденного. Бюджет токенов, замер латентности p50/p95 | Отчёт по латентности и токенам, тесты guardrails |
-| 11 | 22–28 фев | 8 | Регрессия: прогон eval в GitHub Actions. Разобрать 3 плохих ответа как инциденты (поиск, чанкинг или промпт?) и записать постмортемы | Зелёный CI с метриками и 3 постмортема в `docs/` |
-| 12 | 1–7 мар | 6 | README: схема архитектуры, итоговые таблицы, выводы, GIF-демо. Строки в резюме, ответы на типовые вопросы собеседования | Репозиторий, который не стыдно дать по ссылке |
+| 1 | Dec 14–20 | 5 | Read the Azure AI Search docs: vector search, hybrid and RRF, semantic ranking, chunking. Create the repository and the Free service | Repository, README skeleton, a note on how hybrid search works in your own words |
+| 2 | Dec 21–27 | 5 | Corpus ingestion: download 300–500 pages of doc.sitecore.com, HTML → clean text, metadata (product, version, section, URL) | A folder of JSON documents with metadata and a script that reproduces it |
+| 3 | Dec 28 – Jan 3 | 3 | Eval set v0, no code: 50 questions from your support experience, each with a reference URL and a short correct answer | `eval/questions.jsonl` with 50 lines |
+| 4 | Jan 4–10 | 8 | Chunking three ways: fixed size with overlap, by headings, semantic. Embeddings with text-embedding-3-small, loading into the index | Three indexes and a table: how many chunks and what size for each method |
+| 5 | Jan 11–17 | 8 | Search evaluation script: recall@5, MRR. Compare keyword, vector, hybrid across the three chunkings | The first results table and the choice of the best combination |
+| 6 | Jan 18–24 | 8 | ASP.NET Core API: search → context selection → prompt → answer with citations \[1\]\[2\]. Fallback "the documentation has no answer" when search is weak | A working `/ask` with citations |
+| 7 | Jan 25–31 | 8 | Answer evaluation: groundedness, citation correctness, completeness via an LLM judge. Grow the set to 100 questions, 15 of them with no answer in the corpus | An answer-quality table and the share of correct "I don't know" answers |
+| 8 | Feb 1–7 | 8 | Open-weight: bge-m3 or nomic-embed-text and a 7–8B model via Ollama, bge-reranker. Compare with the cloud on quality, latency, cost | A "cloud vs open-weight" table |
+| 9 | Feb 8–14 | 8 | PDFs and scans: Document Intelligence (OCR), normalization. Structured data: the version compatibility table as filter fields in the index | Search over PDFs and a filter by product version |
+| 10 | Feb 15–21 | 8 | Guardrails: protection against prompt injection in documents, filtering off-topic questions, checking that citations come from the retrieved results. Token budget, p50/p95 latency | Latency and token report, guardrail tests |
+| 11 | Feb 22–28 | 8 | Regression: eval run in GitHub Actions. Analyse 3 bad answers as incidents (search, chunking or prompt?) and write postmortems | Green CI with metrics and 3 postmortems in `docs/` |
+| 12 | Mar 1–7 | 6 | README: architecture diagram, final tables, conclusions, GIF demo. CV lines, answers to typical interview questions | A repository you are not ashamed to share |
 
-Неделя 3 нарочно без кода: она совпадает с праздниками, а писать вопросы ты можешь лучше всех. Хороший eval-набор ценнее любого фреймворка.
+Week 3 is deliberately code-free: it falls on the holidays, and writing the questions is something you can do better than anyone. A good eval set is worth more than any framework.
 
-## Покрытие требований вакансии
+## Coverage of the role's requirements
 
-Лаба закрывает 8 из 9 требований вакансии. Девятое, английский, тренируется отдельно, но README и постмортемы на английском — тоже практика.
+The lab covers 8 of the role's 9 requirements. The ninth, English, is trained separately, but the README and postmortems in English are practice too.
 
-- [ ] Generative AI, LLMs, RAG — недели 6–7
-- [ ] LLM orchestration, prompt engineering — неделя 6 (Microsoft.Extensions.AI или Semantic Kernel), неделя 10 (бюджет токенов)
-- [ ] Azure AI Search — недели 1, 4, 5
-- [ ] Vector, semantic, keyword, hybrid search — неделя 5, semantic ranker на Basic
-- [ ] Embedding models, chunking, retrieval optimization — недели 4, 5, 8
-- [ ] Подготовка структурированных и неструктурированных данных — недели 2, 9
-- [ ] Evaluation, guardrails, hallucination mitigation, fallback — недели 3, 6, 7, 10, 11
-- [ ] Выбор и настройка LLM и эмбеддингов, включая open-weight — неделя 8
-- [ ] Analytical, problem-solving, communication, English — постмортемы недели 11, README недели 12
+- [ ] Generative AI, LLMs, RAG — weeks 6–7
+- [ ] LLM orchestration, prompt engineering — week 6 (Microsoft.Extensions.AI or Semantic Kernel), week 10 (token budget)
+- [ ] Azure AI Search — weeks 1, 4, 5
+- [ ] Vector, semantic, keyword, hybrid search — week 5, semantic ranker on Basic
+- [ ] Embedding models, chunking, retrieval optimization — weeks 4, 5, 8
+- [ ] Preparing structured and unstructured data — weeks 2, 9
+- [ ] Evaluation, guardrails, hallucination mitigation, fallback — weeks 3, 6, 7, 10, 11
+- [ ] Choosing and configuring LLMs and embeddings, including open-weight — week 8
+- [ ] Analytical, problem-solving, communication, English — postmortems in week 11, README in week 12
 
-## Что показывать на собеседовании
+## What to show in the interview
 
-На собеседовании про лабу лучше всего работают три короткие истории с цифрами. Их стоит заранее проговорить вслух по-английски, по 1–2 минуты:
+Three short stories with numbers work best when you talk about the lab. Rehearse them out loud in English in advance, 1–2 minutes each:
 
-1. **Измерение, а не ощущения.** «Сравнил три способа чанкинга и три режима поиска; hybrid с чанкингом по заголовкам поднял recall@5 с X до Y». Цифры берутся из недель 4–5.
-2. **Разбор плохого ответа.** Один постмортем из недели 11: симптом → гипотезы → в каком слое причина → что изменил → тест в регрессии. Здесь прямо работает твой опыт RCA.
-3. **От support-контента к RAG.** В Sitecore ты переписывал тикеты в KB-статьи для AI-агента ServiceNow и проверял, помогает ли подсказчик. Потом собрал такую систему сам и измерил её со стороны инженера.
+1. **Measurement, not impressions.** "I compared three chunking methods and three search modes; hybrid with heading-based chunking raised recall@5 from X to Y." The numbers come from weeks 4–5.
+2. **Analysing a bad answer.** One postmortem from week 11: symptom → hypotheses → which layer the cause is in → what you changed → a regression test. Your RCA experience applies directly here.
+3. **From support content to RAG.** At Sitecore you rewrote tickets into KB articles for the ServiceNow AI agent and checked whether the suggester helped. Then you built such a system yourself and measured it from the engineer's side.
 
-В резюме лаба идёт отдельным проектом со ссылкой на репозиторий. В строке — стек и одна-две цифры из `RESULTS.md`, без прилагательных.
+On the CV the lab goes as a separate project with a link to the repository. The line holds the stack and one or two numbers from `RESULTS.md`, with no adjectives.

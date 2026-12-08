@@ -4,106 +4,106 @@ Dec 8, 2026 · Dmytro Baranov
 
 **Status:** `AI-generated · To verify`
 
-Лаба на \~16 ч закрывает главные пробелы под вакансию Middle .NET Engineer в логистической компании: MQTT, микросервисы и T-SQL-оптимизацию. На выходе — репозиторий в dmytrobaranov-labs: мини-система трекинга отправок в docker-compose, которую можно показать и о которой можно рассказать на интервью.
+This \~16-hour lab closes the main gaps for a Middle .NET Engineer role at a logistics company: MQTT, microservices and T-SQL tuning. The outcome is a repository in dmytrobaranov-labs: a small shipment-tracking system in docker-compose that you can demo and talk about in an interview.
 
-## Архитектура
+## Architecture
 
-*[Diagram: архитектура лабы · 5 компонентов — see the original doc]*
+*[Diagram: lab architecture · 5 components — see the original doc]*
 
-Трекеры и API не знают друг о друге: всё идёт через брокер. Processor запущен в двух экземплярах и делит поток сообщений, API читает из SQL и отправляет команды трекерам обратно через MQTT.
+Trackers and the API don't know about each other: everything goes through the broker. The processor runs as two instances that share the message stream; the API reads from SQL and sends commands back to trackers over MQTT.
 
-## Этапы
+## Stages
 
-Всего \~16 ч, 6 этапов. Каждый этап заканчивается коммитом и рабочим `docker compose up`. Код можно генерировать с Claude Code, но каждую строку нужно понимать: на интервью спросят «почему так».
+About 16 hours in 6 stages. Each stage ends with a commit and a working `docker compose up`. You can generate code with Claude Code, but you need to understand every line: the interview will ask "why this way".
 
-| Этап | Что делаем | Часы |
+| Stage | What we do | Hours |
 | --- | --- | --- |
-| 1 | Теория MQTT + Mosquitto руками | 2 |
-| 2 | Tracker Simulator — публикация на MQTTnet | 2 |
-| 3 | Status Processor — подписка, запись в SQL Server | 3.5 |
-| 4 | Shipment API — ASP.NET Core, команды через MQTT | 3 |
-| 5 | T-SQL: объём данных, планы, индексы | 3.5 |
-| 6 | Инциденты, README, публикация | 2 |
+| 1 | MQTT theory + Mosquitto hands-on | 2 |
+| 2 | Tracker Simulator — publishing with MQTTnet | 2 |
+| 3 | Status Processor — subscription, writing to SQL Server | 3.5 |
+| 4 | Shipment API — ASP.NET Core, commands over MQTT | 3 |
+| 5 | T-SQL: data volume, plans, indexes | 3.5 |
+| 6 | Incidents, README, publishing | 2 |
 
-### 1. Теория MQTT + Mosquitto руками (2 ч)
+### 1. MQTT theory + Mosquitto hands-on (2 h)
 
-- [ ] Разобраться: broker, client id, topics и wildcards `+` / `#`, QoS 0/1/2, retained message, Last Will (LWT), clean vs persistent session, keep-alive
-- [ ] Поднять `eclipse-mosquitto:2` в Docker, подписаться `mosquitto_sub -t 'fleet/#' -v`, публиковать `mosquitto_pub`
-- [ ] Проверить руками: retained-сообщение получает новый подписчик; LWT срабатывает при `kill` клиента; QoS 1 даёт дубли после переподключения
-- [ ] Записать в README своими словами: чем MQTT отличается от Kafka/Service Bus (лёгкий pub/sub для устройств, нет хранения истории, брокер не очередь)
+- [ ] Learn: broker, client id, topics and wildcards `+` / `#`, QoS 0/1/2, retained message, Last Will (LWT), clean vs persistent session, keep-alive
+- [ ] Run `eclipse-mosquitto:2` in Docker, subscribe with `mosquitto_sub -t 'fleet/#' -v`, publish with `mosquitto_pub`
+- [ ] Check by hand: a new subscriber receives the retained message; LWT fires when you `kill` the client; QoS 1 produces duplicates after a reconnect
+- [ ] Write in the README in your own words how MQTT differs from Kafka/Service Bus (lightweight pub/sub for devices, no history storage, the broker is not a queue)
 
-### 2. Tracker Simulator (2 ч)
+### 2. Tracker Simulator (2 h)
 
-- [ ] Worker Service .NET 8 + пакет `MQTTnet`; N трекеров (по одному клиенту на трекер, client id = trackerId)
-- [ ] Публикация каждые 2–5 с в `fleet/{trackerId}/telemetry`: JSON `{ messageId, shipmentId, lat, lon, temperature, ts }`, QoS 1
-- [ ] Статус в `fleet/{trackerId}/status` (`online`) с retain; LWT = `offline` с retain
-- [ ] Подписка на команды `fleet/{trackerId}/cmd` (например, сменить интервал отправки)
-- [ ] Автопереподключение с backoff; конфиг через `appsettings.json` / env
+- [ ] .NET 8 Worker Service + the `MQTTnet` package; N trackers (one client per tracker, client id = trackerId)
+- [ ] Publish every 2–5 s to `fleet/{trackerId}/telemetry`: JSON `{ messageId, shipmentId, lat, lon, temperature, ts }`, QoS 1
+- [ ] Status in `fleet/{trackerId}/status` (`online`) with retain; LWT = `offline` with retain
+- [ ] Subscribe to commands on `fleet/{trackerId}/cmd` (for example, change the send interval)
+- [ ] Auto-reconnect with backoff; configuration via `appsettings.json` / env
 
-### 3. Status Processor (3.5 ч)
+### 3. Status Processor (3.5 h)
 
-- [ ] Worker Service: shared subscription `$share/processors/fleet/+/telemetry` (MQTT 5) — два экземпляра делят нагрузку
-- [ ] Схема БД (EF Core migrations или чистый SQL): `Shipments`, `TrackingEvents (Id, MessageId, ShipmentId, Lat, Lon, Temperature, EventTime)`, `TrackerStatus`
-- [ ] Идемпотентность: уникальный индекс на `MessageId`, дубль QoS 1 игнорируется без ошибки
-- [ ] Обработка статусов `online/offline` → `TrackerStatus`
-- [ ] Правило: температура вне диапазона → событие `ShipmentAlert` в `alerts/{shipmentId}`
-- [ ] Логи через `ILogger` + structured logging (Serilog в консоль), correlation по `messageId`
+- [ ] Worker Service: shared subscription `$share/processors/fleet/+/telemetry` (MQTT 5) — two instances share the load
+- [ ] Database schema (EF Core migrations or plain SQL): `Shipments`, `TrackingEvents (Id, MessageId, ShipmentId, Lat, Lon, Temperature, EventTime)`, `TrackerStatus`
+- [ ] Idempotency: a unique index on `MessageId`; a QoS 1 duplicate is ignored without an error
+- [ ] Handle `online/offline` statuses → `TrackerStatus`
+- [ ] Rule: temperature out of range → a `ShipmentAlert` event to `alerts/{shipmentId}`
+- [ ] Logging through `ILogger` + structured logging (Serilog to the console), correlation by `messageId`
 
-### 4. Shipment API (3 ч)
+### 4. Shipment API (3 h)
 
-- [ ] ASP.NET Core Web API (контроллеры, не minimal API — в вакансии MVC): `GET /shipments/{id}`, `GET /shipments/{id}/track?from=&to=`, `POST /shipments`, `POST /trackers/{id}/commands`
-- [ ] Отправка команды через MQTT из API (hosted MQTT client как singleton, DI)
-- [ ] Валидация, ProblemDetails, Swagger
-- [ ] Пара xUnit-тестов: unit на правило температуры, integration на API (WebApplicationFactory)
-- [ ] Health checks: `/health` проверяет SQL и подключение к брокеру
+- [ ] ASP.NET Core Web API (controllers, not minimal API — the role asks for MVC): `GET /shipments/{id}`, `GET /shipments/{id}/track?from=&to=`, `POST /shipments`, `POST /trackers/{id}/commands`
+- [ ] Send commands over MQTT from the API (hosted MQTT client as a singleton, DI)
+- [ ] Validation, ProblemDetails, Swagger
+- [ ] A couple of xUnit tests: a unit test for the temperature rule, an integration test for the API (WebApplicationFactory)
+- [ ] Health checks: `/health` checks SQL and the broker connection
 
-### 5. T-SQL: объём данных, планы, индексы (3.5 ч)
+### 5. T-SQL: data volume, plans, indexes (3.5 h)
 
-- [ ] Залить 2–5 млн строк в `TrackingEvents` (скрипт генерации на T-SQL или bulk insert)
-- [ ] Запрос трека за период: снять Actual Execution Plan, `SET STATISTICS IO, TIME ON` — до и после индекса `(ShipmentId, EventTime) INCLUDE (Lat, Lon, Temperature)`
-- [ ] Сравнить sargable vs non-sargable: `WHERE CAST(EventTime AS date) = ...` против диапазона дат
-- [ ] Запрос «последняя позиция по каждой отправке»: `ROW_NUMBER()` vs `CROSS APPLY TOP 1` — сравнить планы
-- [ ] Посмотреть parameter sniffing на хранимой процедуре (одна отправка с 1 млн событий, остальные по 100) и `OPTION (RECOMPILE)`
-- [ ] Записать цифры (logical reads, время) в README — это готовая история для интервью
+- [ ] Load 2–5 million rows into `TrackingEvents` (a T-SQL generator script or bulk insert)
+- [ ] Track-for-a-period query: capture the Actual Execution Plan and `SET STATISTICS IO, TIME ON` before and after the index `(ShipmentId, EventTime) INCLUDE (Lat, Lon, Temperature)`
+- [ ] Compare sargable vs non-sargable: `WHERE CAST(EventTime AS date) = ...` against a date range
+- [ ] "Latest position per shipment" query: `ROW_NUMBER()` vs `CROSS APPLY TOP 1` — compare the plans
+- [ ] Look at parameter sniffing on a stored procedure (one shipment with 1 million events, the rest with 100 each) and `OPTION (RECOMPILE)`
+- [ ] Record the numbers (logical reads, time) in the README — a ready-made interview story
 
-### 6. Инциденты, README, публикация (2 ч)
+### 6. Incidents, README, publishing (2 h)
 
-- [ ] Прогнать 2–3 инцидента из следующего раздела, записать симптом → диагностика → причина → фикс
-- [ ] README: схема, как запустить, решения и компромиссы (QoS, идемпотентность, индексы)
-- [ ] Опубликовать в GitHub dmytrobaranov-labs и добавить строку в CV
+- [ ] Run 2–3 incidents from the next section and write down symptom → diagnosis → cause → fix
+- [ ] README: diagram, how to run it, decisions and trade-offs (QoS, idempotency, indexes)
+- [ ] Publish to GitHub dmytrobaranov-labs and add a line to the CV
 
-## Инциденты для отладки
+## Incidents to debug
 
-Каждый инцидент — 20–40 минут. Лучше, если поломку внесёт Claude, не говоря, что именно сломано: так это похоже на реальную смену.
+Each incident takes 20–40 minutes. It is better if Claude introduces the fault without telling you what is broken: that is closer to a real shift.
 
-| Инцидент | Как сломать | Симптом | Где искать |
+| Incident | How to break it | Symptom | Where to look |
 | --- | --- | --- | --- |
-| Дубли в треке | Убрать уникальный индекс на `MessageId`, перезапускать брокер под нагрузкой | В `TrackingEvents` повторяются точки | Логи processor по `messageId`, QoS 1 + переподключение |
-| Трекеры «пропали» | Дать двум трекерам одинаковый client id | Трекеры по очереди уходят в `offline`, LWT срабатывает без причины | Логи Mosquitto: `already connected, closing old connection` |
-| Сообщения не доходят | Опечатка в фильтре подписки (`fleet/telemetry/+`) | Processor работает, в БД пусто | `mosquitto_sub -t '#' -v`, сравнить topic и filter |
-| Растёт задержка | Синхронный `SaveChanges` на каждое сообщение + медленный запрос в обработчике | Отставание событий растёт, CPU SQL высокий | `EventTime` vs время записи, план запроса, батчинг |
-| Медленный API трека | Удалить индекс `(ShipmentId, EventTime)` | `GET /track` отвечает секунды | `STATISTICS IO`, Clustered Index Scan в плане |
-| Нет переподключения | Убрать reconnect-логику, перезапустить брокер | После рестарта брокера данные не идут | Логи клиента: `Disconnected`, health check |
+| Duplicates in the track | Remove the unique index on `MessageId`, restart the broker under load | Points repeat in `TrackingEvents` | Processor logs by `messageId`, QoS 1 + reconnect |
+| Trackers "disappeared" | Give two trackers the same client id | Trackers take turns going `offline`, LWT fires for no reason | Mosquitto logs: `already connected, closing old connection` |
+| Messages don't arrive | Typo in the subscription filter (`fleet/telemetry/+`) | The processor runs, the database is empty | `mosquitto_sub -t '#' -v`, compare topic and filter |
+| Growing lag | Synchronous `SaveChanges` per message + a slow query in the handler | Event lag grows, SQL CPU is high | `EventTime` vs write time, query plan, batching |
+| Slow track API | Drop the `(ShipmentId, EventTime)` index | `GET /track` takes seconds | `STATISTICS IO`, Clustered Index Scan in the plan |
+| No reconnect | Remove the reconnect logic, restart the broker | No data after a broker restart | Client logs: `Disconnected`, health check |
 
-Для каждого инцидента записать в `incidents/NN.md`: симптом → что проверил → причина → фикс → как не допустить повторения.
+For each incident write `incidents/NN.md`: symptom → what you checked → cause → fix → how to prevent a repeat.
 
-## Что рассказать на собеседовании
+## What to tell in the interview
 
-Одна история на 2 минуты по-английски: «I built a small shipment-tracking system: trackers publish telemetry over MQTT to Mosquitto, two processor instances share the subscription and write to SQL Server idempotently, and an ASP.NET Core API serves tracks and sends commands back to devices over MQTT. Then I tuned the track query on 5 million rows — logical reads went from X to Y with a covering index». Цифры X и Y взять из этапа 5.
+One 2-minute story in English: "I built a small shipment-tracking system: trackers publish telemetry over MQTT to Mosquitto, two processor instances share the subscription and write to SQL Server idempotently, and an ASP.NET Core API serves tracks and sends commands back to devices over MQTT. Then I tuned the track query on 5 million rows — logical reads went from X to Y with a covering index." Take X and Y from stage 5.
 
-### Вопросы для самопроверки
+### Self-check questions
 
-- [ ] Чем отличаются QoS 0, 1 и 2? Почему QoS 1 даёт дубли и как с ними жить?
-- [ ] Что такое retained message и Last Will? Как с их помощью показывать статус устройства?
-- [ ] Clean session vs persistent session: что происходит с сообщениями, пока клиент офлайн?
-- [ ] Как масштабировать подписчиков (shared subscriptions)? Что с порядком сообщений?
-- [ ] MQTT vs Kafka vs Azure Service Bus: когда что выбрать?
-- [ ] Что такое идемпотентный обработчик? Где хранить ключ дедупликации?
-- [ ] Outbox pattern: какую проблему решает между БД и брокером?
-- [ ] Как связать логи нескольких сервисов в одну цепочку (correlation id)?
-- [ ] Clustered vs nonclustered index, covering index, INCLUDE — когда что?
-- [ ] Что такое sargability? Пример non-sargable условия.
-- [ ] Parameter sniffing: симптом и способы лечения.
-- [ ] Чем отличается .NET Framework 4.x от .NET 8 и как переносить код (что ломается: System.Web, конфиг, DI)?
-- [ ] Singleton MQTT-клиент в DI: почему не scoped? Как сделать graceful shutdown?
-- [ ] Как ты используешь AI-инструменты в разработке и где им не доверяешь?
+- [ ] How do QoS 0, 1 and 2 differ? Why does QoS 1 produce duplicates and how do you live with them?
+- [ ] What are a retained message and Last Will? How do you use them to show device status?
+- [ ] Clean session vs persistent session: what happens to messages while the client is offline?
+- [ ] How do you scale subscribers (shared subscriptions)? What happens to message ordering?
+- [ ] MQTT vs Kafka vs Azure Service Bus: when to choose which?
+- [ ] What is an idempotent handler? Where do you store the deduplication key?
+- [ ] Outbox pattern: what problem does it solve between the database and the broker?
+- [ ] How do you link logs from several services into one chain (correlation id)?
+- [ ] Clustered vs nonclustered index, covering index, INCLUDE — when to use which?
+- [ ] What is sargability? Give an example of a non-sargable condition.
+- [ ] Parameter sniffing: the symptom and ways to fix it.
+- [ ] How does .NET Framework 4.x differ from .NET 8 and how do you port code (what breaks: System.Web, configuration, DI)?
+- [ ] Singleton MQTT client in DI: why not scoped? How do you do a graceful shutdown?
+- [ ] How do you use AI tools in development and where don't you trust them?
