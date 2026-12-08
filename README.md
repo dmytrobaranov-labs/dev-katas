@@ -7,6 +7,7 @@ Development labs by [Dmytro Baranov](https://www.linkedin.com/in/dmytrobaranov/)
 | [`ms/`](ms/) | C# / .NET | Middle .NET Developer Technical Practicum: TDD in C#, delegates, async, ASP.NET Core, EF Core, SQL Server |
 | [`py/`](py/) | Python | Algorithms, math and ML exercises |
 | [`go/`](go/) | Go | Go exercises |
+| [`labs/`](labs/) | Mixed | Larger hands-on labs: Azure messaging and resilience, RAG, MQTT microservices |
 
 Each lab lives in its own subfolder with a short README: the goal, how to run it and what I learned.
 
